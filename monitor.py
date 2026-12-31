@@ -42,7 +42,7 @@ def serial_command(device, command, retries=1, checkframe=True):
         ready = select([], [file], [], 1)
         if not ready[1]:
             raise RuntimeError("Write operation timed out")
-        os.write(file, command_bytes + b"\\n")
+        os.write(file, command_bytes + b"\n")
 
         response = b""
         timeout_counter = 0
