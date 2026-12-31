@@ -30,15 +30,21 @@ def mqtt_connect(server, username, password, client_id):
 def serial_command(device, command, retries=2, checkframe=True):
     mark_end = MARK_END if checkframe else MARK_PROMPT
     last_error = None
+
     for attempt in range(retries + 1):
         try:
             with serial.Serial(
-                port=device, baudrate=115200, bytesize=serial.EIGHTBITS,
-                parity=serial.PARITY_NONE, stopbits=serial.STOPBITS_ONE,
-                timeout=1, write_timeout=2
+                port=device,
+                baudrate=115200,
+                bytesize=serial.EIGHTBITS,
+                parity=serial.PARITY_NONE,
+                stopbits=serial.STOPBITS_ONE,
+                timeout=1,
+                write_timeout=2,
             ) as port:
-                port.write(command.encode("ascii") + b"\n")
+                port.write(command.encode("ascii") + b"\\n")
                 port.flush()
+
                 response = bytearray()
                 deadline = time.monotonic() + 8
                 while mark_end not in response:
@@ -47,6 +53,7 @@ def serial_command(device, command, retries=2, checkframe=True):
                     chunk = port.read(256)
                     if chunk:
                         response.extend(chunk)
+
                 raw = bytes(response).rstrip()
                 if checkframe:
                     expected_start = command.encode("ascii") + MARK_BEGIN
@@ -54,16 +61,29 @@ def serial_command(device, command, retries=2, checkframe=True):
                         raise ValueError("Pylontech response frame is incomplete or invalid")
                     raw = raw[len(expected_start):-len(mark_end)]
                 return raw.decode("ascii", errors="replace")
+
         except Exception as exc:
             last_error = exc
-            print(f"Serial command attempt {attempt + 1}/{retries + 1} failed: {exc}", flush=True)
-            time.sleep(1)
+            print(
+                f"Serial command attempt {attempt + 1}/{retries + 1} failed: {exc}",
+                flush=True,
+            )
+
+            # Giữ cơ chế phục hồi của bản gốc: gửi lệnh rỗng để đưa console
+            # về prompt pylon> trước khi thử lại lệnh chính.
+            if attempt < retries:
+                try:
+                    serial_command(device, "", retries=0, checkframe=False)
+                except Exception as recovery_exc:
+                    print(f"Serial prompt recovery failed: {recovery_exc}", flush=True)
+                time.sleep(0.1)
+
     raise RuntimeError(f"Unable to send Pylontech command {command!r}: {last_error}")
 
 
 def get_power(device):
     response = serial_command(device, "pwr")
-    lines = [line.rstrip("\r") for line in response.splitlines() if line.strip()]
+    lines = [line.rstrip("\\r") for line in response.splitlines() if line.strip()]
     if not lines:
         raise RuntimeError("Pylontech returned an empty power table")
 
