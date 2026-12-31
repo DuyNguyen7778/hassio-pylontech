@@ -6,7 +6,7 @@ import re
 import time
 
 import paho.mqtt.client as mqtt
-import serial
+from select import select
 
 MARK_PROMPT = b"\rpylon>"
 MARK_BEGIN = b"\n\r@\r\r\n"
@@ -24,61 +24,60 @@ def mqtt_connect(server, username, password, client_id):
             return client
         except Exception as exc:
             print(f"MQTT connection failed: {exc}; retrying in 5 seconds", flush=True)
-            time.sleep(5)
-
-
-def serial_command(device, command, retries=2, checkframe=True):
+            timedef serial_command(device, command, retries=1, checkframe=True):
+    print(f"Sending command {command}", flush=True)
+    command_bytes = command.encode()
     mark_end = MARK_END if checkframe else MARK_PROMPT
-    last_error = None
+    file = None
 
-    for attempt in range(retries + 1):
+    try:
         try:
-            with serial.Serial(
-                port=device,
-                baudrate=115200,
-                bytesize=serial.EIGHTBITS,
-                parity=serial.PARITY_NONE,
-                stopbits=serial.STOPBITS_ONE,
-                timeout=1,
-                write_timeout=2,
-            ) as port:
-                port.write(command.encode("ascii") + b"\n")
-                port.flush()
-
-                response = bytearray()
-                deadline = time.monotonic() + 8
-                while mark_end not in response:
-                    if time.monotonic() >= deadline:
-                        raise TimeoutError("Timed out waiting for Pylontech response")
-                    chunk = port.read(256)
-                    if chunk:
-                        response.extend(chunk)
-
-                raw = bytes(response).rstrip()
-                if checkframe:
-                    expected_start = command.encode("ascii") + MARK_BEGIN
-                    if not raw.startswith(expected_start) or not raw.endswith(mark_end):
-                        raise ValueError("Pylontech response frame is incomplete or invalid")
-                    raw = raw[len(expected_start):-len(mark_end)]
-                return raw.decode("ascii", errors="replace")
-
+            file = os.open(device, os.O_RDWR | os.O_NONBLOCK)
         except Exception as exc:
-            last_error = exc
-            print(
-                f"Serial command attempt {attempt + 1}/{retries + 1} failed: {exc}",
-                flush=True,
-            )
+            raise RuntimeError(f"Error opening device {device}") from exc
 
-            # Giữ cơ chế phục hồi của bản gốc: gửi lệnh rỗng để đưa console
-            # về prompt pylon> trước khi thử lại lệnh chính.
-            if attempt < retries:
-                try:
-                    serial_command(device, "", retries=0, checkframe=False)
-                except Exception as recovery_exc:
-                    print(f"Serial prompt recovery failed: {recovery_exc}", flush=True)
-                time.sleep(0.1)
+        ready = select([], [file], [], 1)
+        if not ready[1]:
+            raise RuntimeError("Write operation timed out")
+        os.write(file, command_bytes + b"\\n")
 
-    raise RuntimeError(f"Unable to send Pylontech command {command!r}: {last_error}")
+        response = b""
+        timeout_counter = 0
+        while mark_end not in response:
+            if timeout_counter > 5:
+                raise RuntimeError("Read operation timed out")
+            ready = select([file], [], [], 1)
+            if not ready[0]:
+                timeout_counter += 1
+                continue
+            response += os.read(file, 256)
+
+        response = response.rstrip()
+        if checkframe:
+            expected_start = command_bytes + MARK_BEGIN
+            if not (response.startswith(expected_start) and response.endswith(mark_end)):
+                raise RuntimeError("Response frame corrupt")
+            response = response[len(expected_start):-len(mark_end)]
+        return response.decode()
+
+    except Exception as exc:
+        if not retries:
+            raise RuntimeError(f"Error sending command {command}") from exc
+    finally:
+        if file is not None:
+            try:
+                os.close(file)
+            except Exception:
+                pass
+
+    print(f"Error sending command {command}, {retries} retries remaining", flush=True)
+    time.sleep(0.1)
+    try:
+        serial_command(device, "", retries=0, checkframe=False)
+    except Exception:
+        pass
+    return serial_command(device, command, retries=retries - 1)
+st_error}")
 
 
 def get_power(device):
