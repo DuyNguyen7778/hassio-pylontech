@@ -24,7 +24,10 @@ def mqtt_connect(server, username, password, client_id):
             return client
         except Exception as exc:
             print(f"MQTT connection failed: {exc}; retrying in 5 seconds", flush=True)
-            timedef serial_command(device, command, retries=1, checkframe=True):
+            time.sleep(5)
+
+
+def serial_command(device, command, retries=1, checkframe=True):
     print(f"Sending command {command}", flush=True)
     command_bytes = command.encode()
     mark_end = MARK_END if checkframe else MARK_PROMPT
