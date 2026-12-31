@@ -42,7 +42,7 @@ def serial_command(device, command, retries=2, checkframe=True):
                 timeout=1,
                 write_timeout=2,
             ) as port:
-                port.write(command.encode("ascii") + b"\\n")
+                port.write(command.encode("ascii") + b"\n")
                 port.flush()
 
                 response = bytearray()
@@ -83,7 +83,7 @@ def serial_command(device, command, retries=2, checkframe=True):
 
 def get_power(device):
     response = serial_command(device, "pwr")
-    lines = [line.rstrip("\\r") for line in response.splitlines() if line.strip()]
+    lines = [line.rstrip("\r") for line in response.splitlines() if line.strip()]
     if not lines:
         raise RuntimeError("Pylontech returned an empty power table")
 
