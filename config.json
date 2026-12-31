@@ -1,28 +1,29 @@
 {
-    "name": "Pylontech Battery",
-    "version": "0.1.0",
-    "slug": "pylon",
-    "description": "Monitors a pylontech battery stack",
-    "arch": ["amd64", "armv7", "i386"],
-    "startup": "application",
-    "boot": "auto",
-    "privileged": ["SYS_RAWIO"],
-    "uart": true,
-    "init": false,
-    "options": {
-        "device": null,
-        "mqtt_server": "core-mosquitto",
-        "mqtt_user": null,
-        "mqtt_pass": null,
-        "mqtt_client_id": null,
-        "mqtt_topic": "power/pylon"
-    },
-    "schema": {
-        "device": "str",
-        "mqtt_server": "str",
-        "mqtt_user": "str",
-        "mqtt_pass": "str",
-        "mqtt_client_id": "str",
-        "mqtt_topic": "str"
-    }
+  "name": "Pylontech Battery Monitor",
+  "version": "0.2.0",
+  "slug": "pylon",
+  "description": "Read Pylontech battery console data and publish it to MQTT",
+  "arch": ["amd64", "aarch64", "armv7", "i386"],
+  "startup": "application",
+  "boot": "auto",
+  "uart": true,
+  "init": false,
+  "options": {
+    "device": "/dev/ttyUSB0",
+    "mqtt_server": "core-mosquitto",
+    "mqtt_user": "",
+    "mqtt_pass": "",
+    "mqtt_client_id": "pylontech-monitor",
+    "mqtt_topic": "power/pylon",
+    "sleep_interval": 5
+  },
+  "schema": {
+    "device": "str",
+    "mqtt_server": "str",
+    "mqtt_user": "str",
+    "mqtt_pass": "str",
+    "mqtt_client_id": "str",
+    "mqtt_topic": "str",
+    "sleep_interval": "int(1,3600)"
+  }
 }
