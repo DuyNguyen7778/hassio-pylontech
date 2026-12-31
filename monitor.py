@@ -77,7 +77,6 @@ def mqtt_connect(server, username, password, client_id):
     except Exception:
         pass
     return serial_command(device, command, retries=retries - 1)
-st_error}")
 
 
 def get_power(device):
